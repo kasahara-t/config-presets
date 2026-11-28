@@ -1,0 +1,11 @@
+packages:
+  - 'packages/*'
+
+allowBuilds:
+  esbuild: true
+
+catalog:
+  esbuild: 0.28.2
+  oxfmt: 0.75.0
+  oxlint: 1.90.0
+  typescript: 7.0.2

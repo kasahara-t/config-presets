@@ -1,0 +1,25 @@
+{
+  "name": "config-presets",
+  "private": true,
+  "packageManager": "pnpm@12.24.0",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "24.22.3",
+      "onFail": "error"
+    }
+  },
+  "scripts": {
+    "typecheck": "pnpm --recursive run typecheck",
+    "build": "pnpm --recursive run build",
+    "lint": "pnpm --filter @kasahara-t/oxlint-config run build && oxlint .",
+    "format:check": "pnpm --filter @kasahara-t/oxfmt-config run build && oxfmt --check .",
+    "format": "pnpm --filter @kasahara-t/oxfmt-config run build && oxfmt --write ."
+  },
+  "devDependencies": {
+    "@kasahara-t/oxfmt-config": "workspace:*",
+    "@kasahara-t/oxlint-config": "workspace:*",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:"
+  }
+}

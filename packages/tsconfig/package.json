@@ -1,0 +1,31 @@
+{
+  "name": "@kasahara-t/tsconfig",
+  "version": "0.1.0",
+  "description": "Shared TypeScript presets for strict checking and Vite React apps",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kasahara-t/config-presets.git",
+    "directory": "packages/tsconfig"
+  },
+  "exports": {
+    "./base.json": "./dist/base.json",
+    "./vite-react.json": "./dist/vite-react.json"
+  },
+  "files": [
+    "dist/base.json",
+    "dist/vite-react.json"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "node build.ts",
+    "prepack": "pnpm run build"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "catalog:"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

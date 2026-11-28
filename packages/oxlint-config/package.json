@@ -1,0 +1,32 @@
+{
+  "name": "@kasahara-t/oxlint-config",
+  "version": "0.1.0",
+  "description": "Shared Oxlint presets for JavaScript, TypeScript, and React",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kasahara-t/config-presets.git",
+    "directory": "packages/oxlint-config"
+  },
+  "exports": {
+    ".": "./dist/base.js",
+    "./react": "./dist/react.js"
+  },
+  "files": [
+    "dist/base.js",
+    "dist/react.js"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "esbuild src/base.ts src/react.ts --format=esm --minify --outdir=dist",
+    "prepack": "pnpm run build"
+  },
+  "devDependencies": {
+    "esbuild": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

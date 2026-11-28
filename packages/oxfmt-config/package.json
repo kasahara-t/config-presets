@@ -1,0 +1,30 @@
+{
+  "name": "@kasahara-t/oxfmt-config",
+  "version": "0.1.0",
+  "description": "Shared Oxfmt preset",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kasahara-t/config-presets.git",
+    "directory": "packages/oxfmt-config"
+  },
+  "exports": {
+    ".": "./dist/base.js"
+  },
+  "files": [
+    "dist/base.js"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "esbuild src/base.ts --format=esm --minify --outdir=dist",
+    "prepack": "pnpm run build"
+  },
+  "devDependencies": {
+    "esbuild": "catalog:",
+    "oxfmt": "catalog:",
+    "typescript": "catalog:"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

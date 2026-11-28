@@ -1,0 +1,11 @@
+lefthook: mise exec -- lefthook
+
+pre-commit:
+  jobs:
+    - name: format
+      run: pnpm run format:check
+
+pre-push:
+  jobs:
+    - name: lint
+      run: pnpm run lint
