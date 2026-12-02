@@ -1,7 +1,7 @@
 {
   "name": "@kasahara-t/tsconfig",
   "version": "0.1.0",
-  "description": "Shared TypeScript presets for strict checking and Vite React apps",
+  "description": "Shared TypeScript presets for strict checking, Node.js, and Vite React apps",
   "type": "module",
   "repository": {
     "type": "git",
@@ -10,10 +10,12 @@
   },
   "exports": {
     "./base.json": "./dist/base.json",
+    "./node.json": "./dist/node.json",
     "./vite-react.json": "./dist/vite-react.json"
   },
   "files": [
     "dist/base.json",
+    "dist/node.json",
     "dist/vite-react.json"
   ],
   "scripts": {

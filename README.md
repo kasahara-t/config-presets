@@ -5,7 +5,7 @@ Oxlint・TypeScript・Oxfmt の共有設定を、GitHub Packages からプロジ
 | パッケージ                  | 設定                                                            |
 | --------------------------- | --------------------------------------------------------------- |
 | `@kasahara-t/oxlint-config` | 共通ルールと、React コンポーネントや Hooks のルール             |
-| `@kasahara-t/tsconfig`      | 厳密な型チェックの共通設定と、Vite + React 用の設定             |
+| `@kasahara-t/tsconfig`      | 型チェックの共通設定と、Node.js・Vite + React 用の設定          |
 | `@kasahara-t/oxfmt-config`  | シングルクォート、セミコロンあり、`package.json` のキー順を維持 |
 
 ## インストール
@@ -51,12 +51,21 @@ export default {
 
 ### TypeScript
 
-Vite + React の `tsconfig.json` で継承します。`include` や `paths` は利用側の `tsconfig.json` に書きます。
+ブラウザで動く Vite + React アプリには `vite-react.json` を使います。`include` や `paths` は利用側の `tsconfig.json` に書きます。
 
 ```json
 {
   "extends": "@kasahara-t/tsconfig/vite-react.json",
   "include": ["src"]
+}
+```
+
+Node.js の ESM スクリプトには `node.json` を使います。以下は、`package.json` に `"type": "module"` を指定し、開発依存に `@types/node` を追加したプロジェクトの例です。
+
+```json
+{
+  "extends": "@kasahara-t/tsconfig/node.json",
+  "include": ["scripts/**/*.ts"]
 }
 ```
 
