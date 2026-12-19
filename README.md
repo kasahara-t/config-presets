@@ -2,11 +2,11 @@
 
 Oxlint・TypeScript・Oxfmt の共有設定を、GitHub Packages からプロジェクトごとに選んで使います。
 
-| パッケージ                  | 設定                                                            |
-| --------------------------- | --------------------------------------------------------------- |
-| `@kasahara-t/oxlint-config` | 共通ルールと、React コンポーネントや Hooks のルール             |
-| `@kasahara-t/tsconfig`      | 型チェックの共通設定と、Node.js・Vite + React 用の設定          |
-| `@kasahara-t/oxfmt-config`  | シングルクォート、セミコロンあり、`package.json` のキー順を維持 |
+| パッケージ                  | 設定                                                                 |
+| --------------------------- | -------------------------------------------------------------------- |
+| `@kasahara-t/oxlint-config` | JavaScript・TypeScript の共通設定と、React・Node.js・Vitest 用の設定 |
+| `@kasahara-t/tsconfig`      | 型チェックの共通設定と、Node.js・Vite + React 用の設定               |
+| `@kasahara-t/oxfmt-config`  | シングルクォート、セミコロンあり、`package.json` のキー順を維持      |
 
 ## インストール
 
@@ -48,6 +48,25 @@ export default {
 ```
 
 共通設定だけを使う場合は `@kasahara-t/oxlint-config` を読み込みます。
+
+Node.js のコードでは、`oxlint.config.mts` で Node.js 用の設定を読み込みます。
+
+```js
+export { default } from '@kasahara-t/oxlint-config/node';
+```
+
+Vitest を使う場合は `oxlint.config.mts` で Vitest 用の設定を読み込みます。テストでは `import { describe, expect, it } from 'vitest'` のように API を明示的に読み込みます。
+
+```js
+export { default } from '@kasahara-t/oxlint-config/vitest';
+```
+
+`typescript/no-unnecessary-condition` など、型情報を使うルールも実行するには、利用側のプロジェクトで型解析エンジンを追加して `--type-aware` を指定します。 [Oxlint の型情報を使う lint](https://oxc.rs/docs/guide/usage/linter/type-aware)
+
+```sh
+pnpm add -D oxlint-tsgolint
+pnpm exec oxlint --type-aware
+```
 
 ### TypeScript
 

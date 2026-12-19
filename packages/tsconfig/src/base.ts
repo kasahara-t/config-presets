@@ -3,7 +3,7 @@ export default {
   compilerOptions: {
     // TypeScript のソースを、拡張子付きのパスで参照できるようにする。
     allowImportingTsExtensions: true,
-    // return や throw の直後など、到達できないコードをエラーにする。
+    // 同じブロックで return や throw の後に残ったコードなど、到達不能な処理をエラーにする。
     allowUnreachableCode: false,
     // 未使用のラベルをエラーにする。() => { ready: true } では ready: がラベルになる。
     allowUnusedLabels: false,
@@ -13,7 +13,7 @@ export default {
     exactOptionalPropertyTypes: true,
     // 宣言だけの const enum の参照など、単一ファイルの変換で扱えない書き方を検出する。
     isolatedModules: true,
-    // import のない実装ファイルでも、トップレベルの宣言をモジュール内に置く。
+    // 実装ファイルに import がなくても、トップレベルの宣言をモジュール内に置く。
     moduleDetection: 'force',
     // 成果物の生成はプロジェクト側に任せ、tsc は型チェックに使う。
     noEmit: true,

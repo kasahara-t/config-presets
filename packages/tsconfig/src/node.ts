@@ -1,5 +1,4 @@
 export default {
-  extends: './base.json',
   compilerOptions: {
     // 標準ライブラリの型を最新の ECMAScript に絞り、DOM API の誤用を検出する。
     lib: ['ESNext'],
@@ -7,4 +6,5 @@ export default {
     module: 'NodeNext',
     types: ['node'],
   },
+  extends: './base.json',
 };
