@@ -92,13 +92,47 @@ Node.js の ESM スクリプトには `node.json` を使います。以下は、
 
 ### Oxfmt
 
-`oxfmt.config.mts` で共通設定を読み込みます。`...base` の後に書いた項目が上書きされます。
+`oxfmt.config.mts` で共通設定を読み込むと、JSDoc の整形と import の並べ替えが有効になります。import のグループ順を変えるときは、プロジェクト側で `sortImports.groups` を指定します。以下は型の import を先頭にまとめる例です。
 
 ```js
 import base from '@kasahara-t/oxfmt-config';
 
-export default { ...base, printWidth: 90 };
+export default {
+  ...base,
+  printWidth: 90,
+  sortImports: {
+    groups: [
+      'type',
+      'builtin',
+      'external',
+      ['internal', 'subpath'],
+      ['parent', 'sibling', 'index'],
+      'style',
+      'unknown',
+    ],
+  },
+};
 ```
+
+#### アーキテクチャ別の import 順
+
+採用している構成に合わせて、テンプレートを `oxfmt.config.mts` の `sortImports` に指定します。
+
+| 構成                  | テンプレートの import パス                             | レイヤー順                                                       |
+| --------------------- | ------------------------------------------------------ | ---------------------------------------------------------------- |
+| Onion Architecture    | `@kasahara-t/oxfmt-config/sort-imports/onion`          | `domain` → `application` → `infrastructure` → `presentation`     |
+| Feature-Sliced Design | `@kasahara-t/oxfmt-config/sort-imports/feature-sliced` | `shared` → `entities` → `features` → `widgets` → `pages` → `app` |
+
+Onion Architecture を使うプロジェクトの設定例です。Feature-Sliced Design の場合は、表の対応するパスから読み込みます。
+
+```js
+import base from '@kasahara-t/oxfmt-config';
+import sortImports from '@kasahara-t/oxfmt-config/sort-imports/onion';
+
+export default { ...base, sortImports };
+```
+
+`@/domain/order` や `~/entities/user` のようなパスをレイヤーごとにまとめます。型だけの import も参照先と同じグループに入り、グループの間には空行が入ります。
 
 ## 開発と公開
 

@@ -1,4 +1,5 @@
 import type { OxlintConfig } from 'oxlint';
+
 import base from './base.js';
 
 export default {

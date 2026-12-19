@@ -9,14 +9,18 @@
     "directory": "packages/oxfmt-config"
   },
   "exports": {
-    ".": "./dist/base.js"
+    ".": "./dist/base.js",
+    "./sort-imports/feature-sliced": "./dist/sort-imports-feature-sliced.js",
+    "./sort-imports/onion": "./dist/sort-imports-onion.js"
   },
   "files": [
-    "dist/base.js"
+    "dist/base.js",
+    "dist/sort-imports-feature-sliced.js",
+    "dist/sort-imports-onion.js"
   ],
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "build": "esbuild src/base.ts --format=esm --minify --outdir=dist",
+    "build": "esbuild src/base.ts src/sort-imports-feature-sliced.ts src/sort-imports-onion.ts --bundle --format=esm --minify --outdir=dist",
     "prepack": "pnpm run build"
   },
   "devDependencies": {

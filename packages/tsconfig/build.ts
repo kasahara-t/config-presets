@@ -1,4 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises';
+
 import base from './src/base.ts';
 import node from './src/node.ts';
 import viteReact from './src/vite-react.ts';
