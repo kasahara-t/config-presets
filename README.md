@@ -1,6 +1,6 @@
 # config-presets
 
-Oxlint・TypeScript・Oxfmt の共有設定を、GitHub Packages からプロジェクトごとに選んで使います。
+Oxlint・TypeScript・Oxfmt の共有設定を、npm レジストリからプロジェクトごとに選んで使います。
 
 | パッケージ                  | 設定                                                                 |
 | --------------------------- | -------------------------------------------------------------------- |
@@ -10,19 +10,7 @@ Oxlint・TypeScript・Oxfmt の共有設定を、GitHub Packages からプロジ
 
 ## インストール
 
-利用側のプロジェクトに `.npmrc` を置きます。
-
-```ini
-@kasahara-t:registry=https://npm.pkg.github.com
-```
-
-GitHub Packages では public パッケージのインストールにも認証が必要です。以下のコマンドを実行し、パスワード欄に `read:packages` 権限を持つ personal access token (classic) を入力します。 [GitHub Packages の認証](https://docs.github.com/ja/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-to-github-packages)
-
-```sh
-npm login --scope=@kasahara-t --registry=https://npm.pkg.github.com --auth-type=legacy
-```
-
-必要なパッケージを選んで追加します。
+公開 npm レジストリから、必要なパッケージを選んで追加します。
 
 ```sh
 pnpm add -D @kasahara-t/oxlint-config
@@ -166,10 +154,9 @@ mise exec -- pnpm --filter @kasahara-t/oxlint-config pack --pack-destination "$p
 tar -tzf "$pack_dir"/*.tgz
 ```
 
-GitHub Packages に `write:packages` 権限のあるトークンで認証し、対象パッケージを公開します。
+npm にログインし、確認した tarball を Public で公開します。npm が認証を求めた場合はブラウザで承認します。
 
 ```sh
-mise exec -- pnpm --filter @kasahara-t/oxlint-config publish
+mise exec -- npm login --registry=https://registry.npmjs.org/
+mise exec -- npm publish "$pack_dir"/*.tgz --access public --registry=https://registry.npmjs.org/
 ```
-
-初回の公開後は、GitHub の **Package settings → Change visibility** で **Public** を選びます。 [パッケージの公開範囲](https://docs.github.com/ja/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account)
