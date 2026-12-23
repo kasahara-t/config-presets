@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.12
+          cache: false
+
+      - name: Scan Git history for secrets
+        run: betterleaks git --revision=HEAD --include=merges,commit-messages --redact --analyze=false --validate=false
+      - run: actionlint
+      - run: zizmor --offline .github/workflows
+      - run: pnpm audit
+      - run: pnpm audit signatures
+
+      - run: pnpm run format:check
+      - run: pnpm run lint
+      - run: pnpm run typecheck
+      - run: pnpm run build
+
+      - name: Verify package contents
+        shell: bash
+        run: |
+          for dir in packages/*; do
+            archive="$RUNNER_TEMP/${dir##*/}.tgz"
+            pnpm --dir "$dir" pack --out "$archive"
+            jq -r '"package/package.json", (.exports[] | sub("^\\./"; "package/"))' "$dir/package.json" \
+              | sort > "$archive.expected"
+            tar -tzf "$archive" | sort | diff -u "$archive.expected" -
+            tar -xOzf "$archive" | betterleaks stdin --redact --analyze=false --validate=false
+            tar -xOzf "$archive" package/package.json | jq -e '
+              [.scripts.preinstall, .scripts.install, .scripts.postinstall] | all(. == null)
+            '
+          done

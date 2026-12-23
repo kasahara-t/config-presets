@@ -133,9 +133,17 @@ mise install
 
 ツールの準備後、`postinstall` が `pnpm-lock.yaml` に従って依存をインストールし、`lefthook.yml` のフックを登録します。
 
-Lefthook はコミット前に作業ツリーの整形を確認し、push 前に lint を実行します。手動で確認するときは以下のコマンドを使います。
+Lefthook はコミット前に、ステージした差分に機密情報が含まれていないか、作業ツリーの整形が済んでいるかを確認します。push 前には lint を実行します。
+
+Pull Request と `main` への push で [CI の `verify` ジョブ](.github/workflows/ci.yml) が実行されます。Betterleaks は Git 履歴と配布物から機密情報を検出し、actionlint と zizmor は GitHub Actions の構文とセキュリティを検査します。ローカルでは次のコマンドで確認できます。
 
 ```sh
+mise exec -- lefthook run pre-commit
+mise exec -- betterleaks git --revision=HEAD --include=merges,commit-messages --redact --analyze=false --validate=false
+mise exec -- actionlint
+mise exec -- zizmor --offline .github/workflows
+mise exec -- pnpm audit
+mise exec -- pnpm audit signatures
 mise exec -- pnpm run lint
 mise exec -- pnpm run format:check
 mise exec -- pnpm run typecheck
@@ -152,6 +160,7 @@ mise exec -- pnpm run build
 pack_dir=$(mktemp -d)
 mise exec -- pnpm --filter @kasahara-t/oxlint-config pack --pack-destination "$pack_dir"
 tar -tzf "$pack_dir"/*.tgz
+tar -xOzf "$pack_dir"/*.tgz | mise exec -- betterleaks stdin --redact --analyze=false --validate=false
 ```
 
 npm にログインし、確認した tarball を Public で公開します。npm が認証を求めた場合はブラウザで承認します。

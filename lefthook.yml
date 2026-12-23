@@ -2,6 +2,11 @@ lefthook: mise exec -- lefthook
 
 pre-commit:
   jobs:
+    - name: secrets
+      run: >-
+        bash -o pipefail -c '
+        git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ |
+        betterleaks stdin --git-diff --redact --analyze=false --validate=false'
     - name: format
       run: pnpm run format:check
 
