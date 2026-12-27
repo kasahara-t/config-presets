@@ -2,25 +2,20 @@ name: CI
 
 on:
   pull_request:
-  workflow_call:
-    outputs:
-      node-version:
-        value: ${{ jobs.verify.outputs.node-version }}
-      artifact-id:
-        value: ${{ jobs.verify.outputs.artifact-id }}
-      packages:
-        value: ${{ jobs.verify.outputs.packages }}
+  push:
+    branches: [main]
 
 concurrency:
   group: verify-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   verify:
     name: verify
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
@@ -99,3 +94,49 @@ jobs:
           name: npm-packages-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release/*.tgz
           if-no-files-found: error
+
+  publish:
+    name: publish (${{ matrix.package }})
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.verify.outputs.artifact-id != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.verify.outputs.packages) }}
+    concurrency: npm-${{ matrix.package }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write # npm の長期トークンを保存せず、公開時に OIDC で認証するため。
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ needs.verify.outputs.node-version }}
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.verify.outputs.artifact-id }}
+          merge-multiple: true
+          path: packages
+
+      - name: Publish to npm
+        env:
+          PACKAGE: ${{ matrix.package }}
+        shell: bash
+        run: |
+          archive="packages/$PACKAGE.tgz"
+          manifest=$(tar -xOzf "$archive" package/package.json)
+          name=$(jq -er '.name' <<< "$manifest")
+          version=$(jq -er '.version' <<< "$manifest")
+          status=$(npm view "$name" version versions --json | jq -er --arg version "$version" '
+            def parts: split(".") | map(tonumber);
+            if (.versions | type) != "array" then error("Expected npm versions")
+            elif .versions | index($version) then "already published"
+            elif (.version | parts) >= ($version | parts) then "superseded"
+            else "publish" end
+          ')
+          if [[ "$status" == publish ]]; then
+            npm publish "$archive" --access public --ignore-scripts
+          else
+            echo "Skipping $name@$version ($status)."
+          fi

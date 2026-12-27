@@ -158,12 +158,12 @@ mise exec -- pnpm run build
 
 公開するパッケージの `package.json` で `version` を上げ、Pull Request を `main` にマージします。例えば Oxlint だけを公開する場合は、`packages/oxlint-config/package.json` の `version` を `0.1.0` から `0.1.1` に上げます。バージョンは `メジャー.マイナー.パッチ` 形式の安定版を指定します。
 
-Pull Request の `verify` ジョブで「Select packages with a version bump」を開くと、公開候補を確認できます。[Release ワークフロー](.github/workflows/release.yml) は `main` への push 前後でバージョンを比較し、更新したパッケージの検査済み配布物を npm に公開します。
+Pull Request の `verify` ジョブで「Select packages with a version bump」を開くと、公開候補を確認できます。`main` への push でバージョンが上がった場合だけ、[CI の `publish` ジョブ](.github/workflows/ci.yml) が `verify` で検査した配布物を npm に公開します。
 
 公開に失敗したら、原因を解消してから GitHub Actions で失敗したジョブを再実行します。公開済みのバージョンと npm の `latest` 以下のバージョンはスキップします。
 
 #### パッケージごとの初回設定
 
-各パッケージで初めて自動公開する直前に、npm の Settings → Trusted publishing で GitHub Actions を選びます。`kasahara-t/config-presets` の `release.yml` を登録し、`npm publish` を許可します。Environment は空欄にします。
+各パッケージで初めて自動公開する直前に、npm の Settings → Trusted publishing で GitHub Actions を選びます。`kasahara-t/config-presets` の `ci.yml` を登録し、`npm publish` を許可します。Environment は空欄にします。
 
 登録後 2 日以内に初回の自動公開に成功すると、npm が設定を有効にします。[登録期限](https://docs.npmjs.com/trusted-publishers/#trusted-publisher-configuration-expiry)が切れたら、該当する登録を削除して作り直します。
