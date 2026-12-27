@@ -11,6 +11,10 @@ concurrency:
 
 permissions: {}
 
+env:
+  # npm が「所有者/リポジトリ」と解釈しないよう、相対パスには ./ を付ける。
+  ARCHIVE_DIR: ./tarballs
+
 jobs:
   verify:
     name: verify
@@ -45,11 +49,14 @@ jobs:
       - run: pnpm run build
 
       - name: Verify package contents
+        env:
+          GIT_ALLOW_PROTOCOL: file
         shell: bash
         run: |
+          mkdir "$ARCHIVE_DIR"
           for dir in packages/*; do
-            archive="$RUNNER_TEMP/${dir##*/}.tgz"
-            pnpm --dir "$dir" pack --out "$archive"
+            archive="$ARCHIVE_DIR/${dir##*/}.tgz"
+            pnpm --dir "$dir" pack --out "$PWD/$archive"
             jq -r '"package/package.json", (.exports[] | sub("^\\./"; "package/"))' "$dir/package.json" \
               | sort > "$archive.expected"
             tar -tzf "$archive" | sort | diff -u "$archive.expected" -
@@ -59,6 +66,9 @@ jobs:
               .publishConfig.registry == "https://registry.npmjs.org/" and .publishConfig.access == "public" and
               ([.scripts.preinstall, .scripts.install, .scripts.postinstall] | all(. == null))
             '
+            integrity="sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
+            npm publish "$archive" --access public --ignore-scripts --offline --dry-run --json \
+              | jq -e --arg integrity "$integrity" 'length == 1 and (.[].integrity == $integrity)'
           done
 
       - name: Select packages with a version bump
@@ -79,7 +89,7 @@ jobs:
             ' "$dir/package.json")
             if [[ "$bumped" == true ]]; then
               packages+=("${dir##*/}")
-              mv "$RUNNER_TEMP/${dir##*/}.tgz" "$RUNNER_TEMP/release/"
+              mv "$ARCHIVE_DIR/${dir##*/}.tgz" "$RUNNER_TEMP/release/"
             fi
           done
           {
@@ -117,14 +127,14 @@ jobs:
         with:
           artifact-ids: ${{ needs.verify.outputs.artifact-id }}
           merge-multiple: true
-          path: packages
+          path: ${{ env.ARCHIVE_DIR }}
 
       - name: Publish to npm
         env:
           PACKAGE: ${{ matrix.package }}
         shell: bash
         run: |
-          archive="packages/$PACKAGE.tgz"
+          archive="$ARCHIVE_DIR/$PACKAGE.tgz"
           manifest=$(tar -xOzf "$archive" package/package.json)
           name=$(jq -er '.name' <<< "$manifest")
           version=$(jq -er '.version' <<< "$manifest")
