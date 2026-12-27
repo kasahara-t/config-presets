@@ -77,25 +77,39 @@ jobs:
           BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
         shell: bash
         run: |
-          packages=()
           mkdir "$RUNNER_TEMP/release"
-          for dir in packages/*; do
-            previous=$(git show "$BEFORE:$dir/package.json" | jq -er '.version')
-            bumped=$(jq -r --arg previous "$previous" '
-              def parts:
-                if test("^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){2}$") then split(".") | map(tonumber)
-                else error("Expected a stable version") end;
-              (.version | parts) > ($previous | parts)
-            ' "$dir/package.json")
-            if [[ "$bumped" == true ]]; then
-              packages+=("${dir##*/}")
-              mv "$ARCHIVE_DIR/${dir##*/}.tgz" "$RUNNER_TEMP/release/"
-            fi
-          done
-          {
-            echo "node-version=$(node -p 'process.versions.node')"
-            echo "packages=$(jq -cn --args '$ARGS.positional' "${packages[@]}")"
-          } | tee -a "$GITHUB_OUTPUT"
+          node --input-type=module <<'NODE' | tee -a "$GITHUB_OUTPUT"
+          import { execFileSync } from 'node:child_process';
+          import { copyFileSync, readdirSync, readFileSync } from 'node:fs';
+          import semver from 'semver';
+
+          function stableVersion(file, manifest) {
+            const { version } = JSON.parse(manifest);
+            if (typeof version !== 'string' || semver.valid(version) !== version || semver.prerelease(version)) {
+              throw new Error(`${file}: expected a stable version (X.Y.Z)`);
+            }
+            return version;
+          }
+
+          const { ARCHIVE_DIR, BEFORE, RUNNER_TEMP } = process.env;
+          const packages = [];
+          for (const name of readdirSync('packages')) {
+            const file = `packages/${name}/package.json`;
+            const base = `${BEFORE}:${file}`;
+            const previous = stableVersion(base, execFileSync('git', ['show', base], { encoding: 'utf8' }));
+            const current = stableVersion(file, readFileSync(file, 'utf8'));
+            if (current === previous) continue;
+
+            const allowed = ['patch', 'minor', 'major'].map((level) => semver.inc(previous, level));
+            if (!allowed.includes(current)) {
+              throw new Error(`${file}: ${previous} -> ${current}, expected ${allowed.join(', ')} or no change`);
+            }
+            copyFileSync(`${ARCHIVE_DIR}/${name}.tgz`, `${RUNNER_TEMP}/release/${name}.tgz`);
+            packages.push(name);
+          }
+          console.log(`node-version=${process.versions.node}`);
+          console.log(`packages=${JSON.stringify(packages)}`);
+          NODE
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.select.outputs.packages != '[]'

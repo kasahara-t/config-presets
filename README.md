@@ -156,7 +156,9 @@ mise exec -- pnpm run build
 
 ### npm への公開
 
-公開するパッケージの `package.json` で `version` を上げ、Pull Request を `main` にマージします。例えば Oxlint だけを公開する場合は、`packages/oxlint-config/package.json` の `version` を `0.1.0` から `0.1.1` に上げます。バージョンは `メジャー.マイナー.パッチ` 形式の安定版を指定します。
+公開するパッケージの `package.json` で `version` を上げ、Pull Request を `main` にマージします。例えば Oxlint だけを公開する場合は、`packages/oxlint-config/package.json` の `version` を `0.1.0` から `0.1.1` に上げます。
+
+バージョンは `メジャー.マイナー.パッチ` 形式の安定版を指定します。CI は [node-semver](https://github.com/npm/node-semver) でパッケージごとに次のパッチ版、マイナー版、メジャー版を計算します。`0.1.9` なら `0.1.10`、`0.2.0`、`1.0.0` のいずれかに更新できます。バージョンを据え置いたパッケージは公開対象から外れます。バージョンを飛ばしたり引き下げたりすると CI が失敗します。
 
 Pull Request の `verify` ジョブで「Select packages with a version bump」を開くと、公開候補を確認できます。`main` への push でバージョンが上がった場合だけ、[CI の `publish` ジョブ](.github/workflows/ci.yml) が `verify` で検査した配布物を npm に公開します。
 

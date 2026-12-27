@@ -20,6 +20,7 @@
     "@kasahara-t/oxfmt-config": "workspace:*",
     "@kasahara-t/oxlint-config": "workspace:*",
     "oxfmt": "catalog:",
-    "oxlint": "catalog:"
+    "oxlint": "catalog:",
+    "semver": "7.8.6"
   }
 }
