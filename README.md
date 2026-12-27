@@ -154,18 +154,16 @@ mise exec -- pnpm run build
 
 各パッケージの `src/` にある TypeScript を編集します。`pnpm pack` は `prepack` で `dist/` を生成します。Oxlint と Oxfmt はミニファイした JavaScript、TypeScript 用の設定は JSON として配布します。
 
-再公開するパッケージはバージョンを上げます。公開前に tarball の中身を確認します。次は Oxlint パッケージの例です。
+### npm への公開
 
-```sh
-pack_dir=$(mktemp -d)
-mise exec -- pnpm --filter @kasahara-t/oxlint-config pack --pack-destination "$pack_dir"
-tar -tzf "$pack_dir"/*.tgz
-tar -xOzf "$pack_dir"/*.tgz | mise exec -- betterleaks stdin --redact --analyze=false --validate=false
-```
+公開するパッケージの `package.json` で `version` を上げ、Pull Request を `main` にマージします。例えば Oxlint だけを公開する場合は、`packages/oxlint-config/package.json` の `version` を `0.1.0` から `0.1.1` に上げます。バージョンは `メジャー.マイナー.パッチ` 形式の安定版を指定します。
 
-npm にログインし、確認した tarball を Public で公開します。npm が認証を求めた場合はブラウザで承認します。
+Pull Request の `verify` ジョブで「Select packages with a version bump」を開くと、公開候補を確認できます。[Release ワークフロー](.github/workflows/release.yml) は `main` への push 前後でバージョンを比較し、更新したパッケージの検査済み配布物を npm に公開します。
 
-```sh
-mise exec -- npm login --registry=https://registry.npmjs.org/
-mise exec -- npm publish "$pack_dir"/*.tgz --access public --registry=https://registry.npmjs.org/
-```
+公開に失敗したら、原因を解消してから GitHub Actions で失敗したジョブを再実行します。公開済みのバージョンと npm の `latest` 以下のバージョンはスキップします。
+
+#### パッケージごとの初回設定
+
+各パッケージで初めて自動公開する直前に、npm の Settings → Trusted publishing で GitHub Actions を選びます。`kasahara-t/config-presets` の `release.yml` を登録し、`npm publish` を許可します。Environment は空欄にします。
+
+登録後 2 日以内に初回の自動公開に成功すると、npm が設定を有効にします。[登録期限](https://docs.npmjs.com/trusted-publishers/#trusted-publisher-configuration-expiry)が切れたら、該当する登録を削除して作り直します。

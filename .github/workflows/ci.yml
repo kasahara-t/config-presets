@@ -2,12 +2,18 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_call:
+    outputs:
+      node-version:
+        value: ${{ jobs.verify.outputs.node-version }}
+      artifact-id:
+        value: ${{ jobs.verify.outputs.artifact-id }}
+      packages:
+        value: ${{ jobs.verify.outputs.packages }}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: verify-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -17,6 +23,10 @@ jobs:
     name: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      node-version: ${{ steps.select.outputs.node-version }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      packages: ${{ steps.select.outputs.packages }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,7 +59,43 @@ jobs:
               | sort > "$archive.expected"
             tar -tzf "$archive" | sort | diff -u "$archive.expected" -
             tar -xOzf "$archive" | betterleaks stdin --redact --analyze=false --validate=false
-            tar -xOzf "$archive" package/package.json | jq -e '
-              [.scripts.preinstall, .scripts.install, .scripts.postinstall] | all(. == null)
+            tar -xOzf "$archive" package/package.json | jq -e --slurpfile source "$dir/package.json" '
+              .name == $source[0].name and .version == $source[0].version and
+              .publishConfig.registry == "https://registry.npmjs.org/" and .publishConfig.access == "public" and
+              ([.scripts.preinstall, .scripts.install, .scripts.postinstall] | all(. == null))
             '
           done
+
+      - name: Select packages with a version bump
+        id: select
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        shell: bash
+        run: |
+          packages=()
+          mkdir "$RUNNER_TEMP/release"
+          for dir in packages/*; do
+            previous=$(git show "$BEFORE:$dir/package.json" | jq -er '.version')
+            bumped=$(jq -r --arg previous "$previous" '
+              def parts:
+                if test("^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){2}$") then split(".") | map(tonumber)
+                else error("Expected a stable version") end;
+              (.version | parts) > ($previous | parts)
+            ' "$dir/package.json")
+            if [[ "$bumped" == true ]]; then
+              packages+=("${dir##*/}")
+              mv "$RUNNER_TEMP/${dir##*/}.tgz" "$RUNNER_TEMP/release/"
+            fi
+          done
+          {
+            echo "node-version=$(node -p 'process.versions.node')"
+            echo "packages=$(jq -cn --args '$ARGS.positional' "${packages[@]}")"
+          } | tee -a "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.select.outputs.packages != '[]'
+        id: upload
+        with:
+          name: npm-packages-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release/*.tgz
+          if-no-files-found: error
