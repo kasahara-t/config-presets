@@ -12,7 +12,6 @@ concurrency:
 permissions: {}
 
 env:
-  # npm が「所有者/リポジトリ」と解釈しないよう、相対パスには ./ を付ける。
   ARCHIVE_DIR: ./tarballs
 
 jobs:
@@ -46,92 +45,40 @@ jobs:
       - run: pnpm run format:check
       - run: pnpm run lint
       - run: pnpm run typecheck
-      - run: pnpm run build
 
       - name: Verify package contents
         env:
           GIT_ALLOW_PROTOCOL: file
-        shell: bash
-        run: |
-          mkdir "$ARCHIVE_DIR"
-          for dir in packages/*; do
-            archive="$ARCHIVE_DIR/${dir##*/}.tgz"
-            pnpm --dir "$dir" pack --out "$PWD/$archive"
-            jq -r '"package/package.json", (.exports[] | sub("^\\./"; "package/"))' "$dir/package.json" \
-              | sort > "$archive.expected"
-            tar -tzf "$archive" | sort | diff -u "$archive.expected" -
-            tar -xOzf "$archive" | betterleaks stdin --redact --analyze=false --validate=false
-            tar -xOzf "$archive" package/package.json | jq -e --slurpfile source "$dir/package.json" '
-              .name == $source[0].name and .version == $source[0].version and
-              .publishConfig.registry == "https://registry.npmjs.org/" and .publishConfig.access == "public" and
-              ([.scripts.preinstall, .scripts.install, .scripts.postinstall] | all(. == null))
-            '
-            integrity="sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
-            npm publish "$archive" --access public --ignore-scripts --offline --dry-run --json \
-              | jq -e --arg integrity "$integrity" 'length == 1 and (.[].integrity == $integrity)'
-          done
+        run: bash scripts/verify-packages.sh packages/*
 
       - name: Select packages with a version bump
         id: select
         env:
           BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
         shell: bash
-        run: |
-          mkdir "$RUNNER_TEMP/release"
-          node --input-type=module <<'NODE' | tee -a "$GITHUB_OUTPUT"
-          import { execFileSync } from 'node:child_process';
-          import { copyFileSync, readdirSync, readFileSync } from 'node:fs';
-          import semver from 'semver';
-
-          function stableVersion(file, manifest) {
-            const { version } = JSON.parse(manifest);
-            if (typeof version !== 'string' || semver.valid(version) !== version || semver.prerelease(version)) {
-              throw new Error(`${file}: expected a stable version (X.Y.Z)`);
-            }
-            return version;
-          }
-
-          const { ARCHIVE_DIR, BEFORE, RUNNER_TEMP } = process.env;
-          const packages = [];
-          for (const name of readdirSync('packages')) {
-            const file = `packages/${name}/package.json`;
-            const base = `${BEFORE}:${file}`;
-            const previous = stableVersion(base, execFileSync('git', ['show', base], { encoding: 'utf8' }));
-            const current = stableVersion(file, readFileSync(file, 'utf8'));
-            if (current === previous) continue;
-
-            const allowed = ['patch', 'minor', 'major'].map((level) => semver.inc(previous, level));
-            if (!allowed.includes(current)) {
-              throw new Error(`${file}: ${previous} -> ${current}, expected ${allowed.join(', ')} or no change`);
-            }
-            copyFileSync(`${ARCHIVE_DIR}/${name}.tgz`, `${RUNNER_TEMP}/release/${name}.tgz`);
-            packages.push(name);
-          }
-          console.log(`node-version=${process.versions.node}`);
-          console.log(`packages=${JSON.stringify(packages)}`);
-          NODE
+        run: node scripts/select-packages.mts packages/* | tee -a "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.select.outputs.packages != '[]'
         id: upload
+        if: github.event_name == 'push' && steps.select.outputs.packages != '[]'
         with:
           name: npm-packages-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release/*.tgz
           if-no-files-found: error
 
   publish:
-    name: publish (${{ matrix.package }})
+    name: publish (${{ matrix.package-dir }})
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.verify.outputs.artifact-id != ''
     strategy:
       fail-fast: false
       matrix:
-        package: ${{ fromJSON(needs.verify.outputs.packages) }}
-    concurrency: npm-${{ matrix.package }}
+        package-dir: ${{ fromJSON(needs.verify.outputs.packages) }}
+    concurrency: npm-${{ matrix.package-dir }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      id-token: write # npm の長期トークンを保存せず、公開時に OIDC で認証するため。
+      id-token: write # npm Trusted Publishing
     steps:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -140,27 +87,28 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.verify.outputs.artifact-id }}
-          merge-multiple: true
           path: ${{ env.ARCHIVE_DIR }}
 
       - name: Publish to npm
         env:
-          PACKAGE: ${{ matrix.package }}
+          PACKAGE_DIR: ${{ matrix.package-dir }}
         shell: bash
         run: |
-          archive="$ARCHIVE_DIR/$PACKAGE.tgz"
+          archive="$ARCHIVE_DIR/$PACKAGE_DIR.tgz"
           manifest=$(tar -xOzf "$archive" package/package.json)
-          name=$(jq -er '.name' <<< "$manifest")
+          package_name=$(jq -er '.name' <<< "$manifest")
           version=$(jq -er '.version' <<< "$manifest")
-          status=$(npm view "$name" version versions --json | jq -er --arg version "$version" '
+
+          status=$(npm view "$package_name" version versions --json | jq -er --arg version "$version" '
             def parts: split(".") | map(tonumber);
             if (.versions | type) != "array" then error("Expected npm versions")
             elif .versions | index($version) then "already published"
             elif (.version | parts) >= ($version | parts) then "superseded"
             else "publish" end
           ')
+
           if [[ "$status" == publish ]]; then
             npm publish "$archive" --access public --ignore-scripts
           else
-            echo "Skipping $name@$version ($status)."
+            echo "Skipping $package_name@$version ($status)."
           fi
