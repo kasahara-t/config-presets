@@ -17,6 +17,20 @@ const sourceManifest = z.object({
 
 type SourceManifest = z.infer<typeof sourceManifest>;
 
+const selectedPackages = z.array(z.string().regex(/^[a-z0-9][a-z0-9._-]*$/iu)).nonempty();
+
+const targetDirectories = (args: string[]): string[] => {
+  const [option, selection, ...extra] = args;
+  if (option !== '--selected') {
+    assert(args.length, 'Expected package paths');
+    return args;
+  }
+
+  assert(selection && !extra.length, 'Expected one JSON array after --selected');
+  const packages = selectedPackages.parse(JSON.parse(selection));
+  return packages.map((directory) => path.join('packages', directory));
+};
+
 const verifyFiles = (exports: SourceManifest['exports'], files: string[]): void => {
   const expected = Object.values(exports).map((target) => target.replace(/^\.\//u, 'package/'));
   assert.deepEqual(files.toSorted(), [PACKED_MANIFEST_PATH, ...expected].sort());
@@ -33,14 +47,10 @@ const scanForSecrets = (files: Uint8Array[]) => {
   );
 };
 
-const verifyManifest = (
-  file: string,
-  source: Pick<SourceManifest, 'name' | 'version'>,
-  packed: unknown,
-): void => {
-  const expected = z.object({
+const verifyManifest = (file: string, source: SourceManifest, packedJson: string): void => {
+  const expected = sourceManifest.extend({
     name: z.literal(source.name),
-    publishConfig: z.object({
+    publishConfig: z.strictObject({
       access: z.literal('public'),
       registry: z.literal('https://registry.npmjs.org/'),
     }),
@@ -54,16 +64,19 @@ const verifyManifest = (
     version: z.literal(source.version),
   });
 
-  const result = expected.safeParse(packed);
+  const result = expected.safeParse(JSON.parse(packedJson));
   if (!result.success) {
     const [issue] = result.error.issues;
     throw new Error(`${file}: invalid ${issue.path.join('.') || 'package.json'}`);
   }
+  assert.deepEqual(result.data.exports, source.exports, `${file}: invalid exports`);
 };
 
-const verifyIntegrity = (archive: string, contents: Buffer, report: unknown): void => {
+const dryRunReport = z.record(z.string(), z.object({ integrity: z.string() }));
+
+const verifyIntegrity = (archive: string, contents: Buffer, report: string): void => {
   const expected = `sha512-${crypto.hash('sha512', contents, 'base64')}`;
-  const results = z.record(z.string(), z.object({ integrity: z.string() })).parse(report);
+  const results = dryRunReport.parse(JSON.parse(report));
   assert.deepEqual(
     Object.values(results),
     [{ integrity: expected }],
@@ -72,11 +85,11 @@ const verifyIntegrity = (archive: string, contents: Buffer, report: unknown): vo
 };
 
 if (import.meta.main) {
-  const { ARCHIVE_DIR } = process.env;
-  const [, , ...packagePaths] = process.argv;
-  assert(ARCHIVE_DIR && packagePaths.length, 'Expected ARCHIVE_DIR and package paths');
+  const { ARCHIVE_DIR = 'tarballs' } = process.env;
+  const [, , ...args] = process.argv;
+  const packagePaths = targetDirectories(args);
 
-  fs.mkdirSync(ARCHIVE_DIR);
+  fs.mkdirSync(ARCHIVE_DIR, { recursive: true });
   for (const directory of packagePaths) {
     const manifestPath = path.join(directory, 'package.json');
     const sourceJson = fs.readFileSync(manifestPath, 'utf8');
@@ -100,14 +113,14 @@ if (import.meta.main) {
     scanForSecrets(entries.map((entry) => entry.bytes));
 
     const packedJson = Buffer.from(manifest.bytes).toString('utf8');
-    verifyManifest(manifestPath, source, JSON.parse(packedJson));
+    verifyManifest(manifestPath, source, packedJson);
 
     const dryRunFlags = ['--access=public', '--ignore-scripts', '--offline', '--dry-run', '--json'];
     const report = childProcess.execFileSync('npm', ['publish', archivePath, ...dryRunFlags], {
       encoding: 'utf8',
     });
-    verifyIntegrity(archivePath, archive, JSON.parse(report));
+    verifyIntegrity(archivePath, archive, report);
   }
 }
 
-export { verifyFiles, verifyIntegrity, verifyManifest };
+export { targetDirectories, verifyFiles, verifyIntegrity, verifyManifest };

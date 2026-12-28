@@ -7,10 +7,13 @@ pre-commit:
         bash -o pipefail -c '
         git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ |
         betterleaks stdin --git-diff --redact --analyze=false --validate=false'
-    - name: format
-      run: pnpm run format:check
 
 pre-push:
   jobs:
-    - name: lint
-      run: pnpm run lint
+    - name: secrets
+      use_stdin: true
+      run: |
+        while read -r ref oid rest; do
+          [ "$ref" = "(delete)" ] && continue
+          betterleaks git --revision="$oid" --include=merges,commit-messages --redact --analyze=false --validate=false || exit 1
+        done

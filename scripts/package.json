@@ -12,6 +12,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/semver": "7.8.0",
+    "esbuild": "catalog:",
     "typescript": "catalog:"
   }
 }
