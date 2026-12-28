@@ -44,7 +44,7 @@ jobs:
           PACKAGES: ${{ steps.select.outputs.packages }}
         run: |
           pnpm audit signatures
-          GIT_ALLOW_PROTOCOL=file node scripts/verify-packages.mts --selected "$PACKAGES"
+          GIT_ALLOW_PROTOCOL="file" node scripts/verify-packages.mts --selected "$PACKAGES"
           pnpm --filter release-tools exec esbuild publish-package.mts \
             --bundle --platform=node --outfile="$ARCHIVE_DIR/publish-package.cjs"
 
