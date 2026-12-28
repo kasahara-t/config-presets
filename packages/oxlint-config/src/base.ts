@@ -35,6 +35,7 @@ export default {
     'no-undefined': 'error',
     'no-unreachable-loop': 'error',
     'no-var': 'error',
+    'one-var': 'off',
     'oxc/no-const-enum': 'error',
     'prefer-arrow-callback': 'error',
     'prefer-const': 'error',

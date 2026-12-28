@@ -26,9 +26,9 @@ const hasVersionBump = (previous: unknown, current: unknown, file = 'package.jso
 };
 
 if (import.meta.main) {
-  const { ARCHIVE_DIR, BEFORE, RUNNER_TEMP } = process.env,
-    [, , ...packagePaths] = process.argv,
-    packages: string[] = [];
+  const { ARCHIVE_DIR, BEFORE, RUNNER_TEMP } = process.env;
+  const [, , ...packagePaths] = process.argv;
+  const packages: string[] = [];
   assert(
     ARCHIVE_DIR && BEFORE && RUNNER_TEMP && packagePaths.length,
     'Expected ARCHIVE_DIR, BEFORE, RUNNER_TEMP and package paths',
@@ -36,15 +36,15 @@ if (import.meta.main) {
 
   fs.mkdirSync(path.join(RUNNER_TEMP, 'release'));
   for (const packagePath of packagePaths) {
-    const file = path.join(packagePath, 'package.json'),
-      { version: previous } = JSON.parse(
-        childProcess.execFileSync('git', ['show', `${BEFORE}:${file}`], { encoding: 'utf8' }),
-      ),
-      { version: current } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const file = path.join(packagePath, 'package.json');
+    const { version: previous } = JSON.parse(
+      childProcess.execFileSync('git', ['show', `${BEFORE}:${file}`], { encoding: 'utf8' }),
+    );
+    const { version: current } = JSON.parse(fs.readFileSync(file, 'utf8'));
 
     if (hasVersionBump(previous, current, file)) {
-      const packageDir = path.basename(packagePath),
-        tarball = `${packageDir}.tgz`;
+      const packageDir = path.basename(packagePath);
+      const tarball = `${packageDir}.tgz`;
       fs.copyFileSync(path.join(ARCHIVE_DIR, tarball), path.join(RUNNER_TEMP, 'release', tarball));
       packages.push(packageDir);
     }
