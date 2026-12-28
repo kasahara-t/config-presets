@@ -116,9 +116,11 @@ if (import.meta.main) {
     verifyManifest(manifestPath, source, packedJson);
 
     const dryRunFlags = ['--access=public', '--ignore-scripts', '--offline', '--dry-run', '--json'];
-    const report = childProcess.execFileSync('npm', ['publish', archivePath, ...dryRunFlags], {
-      encoding: 'utf8',
-    });
+    const report = childProcess.execFileSync(
+      'npm',
+      ['stage', 'publish', archivePath, ...dryRunFlags],
+      { encoding: 'utf8' },
+    );
     verifyIntegrity(archivePath, archive, report);
   }
 }
