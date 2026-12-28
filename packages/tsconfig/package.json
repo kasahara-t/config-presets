@@ -2,6 +2,7 @@
   "name": "@kasahara-t/tsconfig",
   "version": "0.1.0",
   "description": "Shared TypeScript presets for strict checking, Node.js, and Vite React apps",
+  "license": "MIT",
   "type": "module",
   "repository": {
     "type": "git",

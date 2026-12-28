@@ -11,6 +11,7 @@ const PACKED_MANIFEST_PATH = 'package/package.json';
 
 const sourceManifest = z.object({
   exports: z.record(z.string(), z.string()),
+  license: z.literal('MIT'),
   name: z.string(),
   version: z.string(),
 });
@@ -33,7 +34,7 @@ const targetDirectories = (args: string[]): string[] => {
 
 const verifyFiles = (exports: SourceManifest['exports'], files: string[]): void => {
   const expected = Object.values(exports).map((target) => target.replace(/^\.\//u, 'package/'));
-  assert.deepEqual(files.toSorted(), [PACKED_MANIFEST_PATH, ...expected].sort());
+  assert.deepEqual(files.toSorted(), [PACKED_MANIFEST_PATH, 'package/LICENSE', ...expected].sort());
 };
 
 const scanForSecrets = (files: Uint8Array[]) => {

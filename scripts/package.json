@@ -1,6 +1,7 @@
 {
   "name": "release-tools",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
   },

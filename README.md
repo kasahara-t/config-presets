@@ -1,6 +1,7 @@
 # config-presets
 
 config-presets は、複数の JavaScript・TypeScript プロジェクトで lint、型チェック、コード整形の設定をそろえるための npm パッケージ集です。
+[MIT ライセンス](LICENSE)で公開しています。
 
 例えば Vite + React のアプリでは、Oxlint の React 用ルールと TypeScript のブラウザ向け設定を組み合わせて使えます。
 コード整形だけが必要なら、Oxfmt 用の設定を単独で使えます。

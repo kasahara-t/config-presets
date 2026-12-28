@@ -41,18 +41,25 @@ suite('梱包と検査の対象', () => {
 });
 
 suite('配布ファイルの一覧', () => {
-  test('package.json と exports のファイルがそろっていれば順序を問わない', () => {
+  test('package.json、LICENSE、exports のファイルがそろっていれば順序を問わない', () => {
     doesNotThrow(() =>
       verifyFiles({ '.': './dist/base.js', './node': './dist/node.js' }, [
         'package/package.json',
         'package/dist/node.js',
+        'package/LICENSE',
         'package/dist/base.js',
       ]),
     );
   });
 
+  test('LICENSE が欠けていれば拒否する', () => {
+    const files = ['package/package.json', 'package/dist/base.js'];
+    throws(() => verifyFiles({ '.': './dist/base.js' }, files), /LICENSE/u);
+  });
+
   test('exports にあるファイルが欠けていれば拒否する', () => {
-    throws(() => verifyFiles({ '.': './dist/base.js' }, ['package/package.json']), /base\.js/u);
+    const files = ['package/package.json', 'package/LICENSE'];
+    throws(() => verifyFiles({ '.': './dist/base.js' }, files), /base\.js/u);
   });
 
   test('同じファイルが二重に含まれていれば拒否する', () => {
@@ -60,6 +67,7 @@ suite('配布ファイルの一覧', () => {
       () =>
         verifyFiles({ '.': './dist/base.js' }, [
           'package/package.json',
+          'package/LICENSE',
           'package/dist/base.js',
           'package/dist/base.js',
         ]),
@@ -72,6 +80,7 @@ suite('配布ファイルの一覧', () => {
       () =>
         verifyFiles({ '.': './dist/base.js' }, [
           'package/package.json',
+          'package/LICENSE',
           'package/dist/base.js',
           'package/src/base.ts',
         ]),
@@ -83,6 +92,7 @@ suite('配布ファイルの一覧', () => {
 const MANIFEST_PATH = 'packages/config/package.json';
 const source = {
   exports: { '.': './dist/base.js', './node': './dist/node.js' },
+  license: 'MIT' as const,
   name: '@example/config',
   version: '0.1.0',
 };
@@ -95,8 +105,17 @@ const verifyPackedManifest = (manifest: unknown) =>
   verifyManifest(MANIFEST_PATH, source, JSON.stringify(manifest));
 
 suite('配布する package.json', () => {
-  test('名前、バージョン、exports が一致し、npm への公開設定が正しければ許可する', () => {
-    doesNotThrow(() => verifyPackedManifest(packed));
+  test('名前、バージョン、exports が一致し、MIT 表記と公開設定が正しければ許可する', () => {
+    doesNotThrow(() => verifyPackedManifest({ ...packed, license: 'MIT' }));
+  });
+
+  test('license が欠けていれば拒否する', () => {
+    const { license: _license, ...withoutLicense } = packed;
+    throws(() => verifyPackedManifest(withoutLicense), /invalid license/u);
+  });
+
+  test('license が MIT 以外なら拒否する', () => {
+    throws(() => verifyPackedManifest({ ...packed, license: 'ISC' }), /invalid license/u);
   });
 
   for (const [field, value] of Object.entries({ name: 'other', version: '0.1.1' })) {
