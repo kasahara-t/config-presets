@@ -124,7 +124,7 @@ export default { ...base, sortImports };
 
 ## 開発と公開
 
-mise はルートの `package.json` から Node.js と pnpm のバージョンを読みます。インストールには `mise.lock` に対応する項目が必要です。ロックファイルの初回生成やバージョン変更時の更新には `mise lock --platform macos-arm64,linux-x64` を使います。
+mise 2026.12.20 以降を使います。mise はルートの `package.json` から Node.js と pnpm のバージョンを読みます。インストールには `mise.lock` に対応する項目が必要です。ロックファイルの初回生成やバージョン変更時の更新には `mise lock --platform macos-arm64,linux-x64` を使います。
 
 ```sh
 mise trust
@@ -133,39 +133,36 @@ mise install
 
 ツールの準備後、`postinstall` が `pnpm-lock.yaml` に従って依存をインストールし、`lefthook.yml` のフックを登録します。
 
-Lefthook はコミット前に、ステージした差分に機密情報が含まれていないか、作業ツリーの整形が済んでいるかを確認します。push 前には lint を実行します。
+Lefthook はコミット前にステージした差分を、push 前に送信するコミットの履歴とメッセージを Betterleaks で検査します。Lefthook が送信対象のファイル差分を検出しない場合は、push 前の検査を省略します。
 
-Pull Request と `main` への push で [CI の `verify` ジョブ](.github/workflows/ci.yml) が実行されます。Betterleaks は Git 履歴と配布物から機密情報を検出し、actionlint と zizmor は GitHub Actions の構文とセキュリティを検査します。ローカルでは次のコマンドで確認できます。
+Pull Request では [CI](.github/workflows/ci.yml) が Git 履歴の機密情報、整形、依存パッケージの既知の脆弱性を毎回検査します。残りの検査は、PR の変更ファイルと [mise.toml](mise.toml) の各タスクの `sources` を照らし合わせて選びます。例えば README だけを変更した場合は、梱包やテストを省きます。
+
+ローカルで全検査を実行すると、`tarballs/` に各パッケージの配布物ができます。バージョンの比較元は既定で `origin/main` です。別のコミットと比較するには環境変数 `BEFORE` に指定します。
 
 ```sh
-mise exec -- lefthook run pre-commit
-mise exec -- betterleaks git --revision=HEAD --include=merges,commit-messages --redact --analyze=false --validate=false
-mise exec -- actionlint
-mise exec -- zizmor --offline .github/workflows
-mise exec -- pnpm audit
-mise exec -- pnpm audit signatures
-mise exec -- pnpm run lint
-mise exec -- pnpm run format:check
-mise exec -- pnpm run typecheck
-mise exec -- pnpm run build
+mise run verify
 ```
+
+このリポジトリでは `schema.parse(JSON.parse(text))` のように、JSON の読み取り結果を直接 `parse` または `safeParse` に渡します。`@kasahara-t/no-unvalidated-json-parse` は、対象パッケージの `dependencies` または `devDependencies` に Zod か Valibot があれば未検証の読み取りをエラー、それ以外では警告にします。
 
 整形を反映するには `mise exec -- pnpm run format` を実行します。lint と整形のコマンドは、利用するプリセットを先にビルドします。
 
 各パッケージの `src/` にある TypeScript を編集します。`pnpm pack` は `prepack` で `dist/` を生成します。Oxlint と Oxfmt はミニファイした JavaScript、TypeScript 用の設定は JSON として配布します。
 
-再公開するパッケージはバージョンを上げます。公開前に tarball の中身を確認します。次は Oxlint パッケージの例です。
+### npm への公開
 
-```sh
-pack_dir=$(mktemp -d)
-mise exec -- pnpm --filter @kasahara-t/oxlint-config pack --pack-destination "$pack_dir"
-tar -tzf "$pack_dir"/*.tgz
-tar -xOzf "$pack_dir"/*.tgz | mise exec -- betterleaks stdin --redact --analyze=false --validate=false
-```
+公開するパッケージの `package.json` で `version` を上げ、Pull Request を `main` にマージします。例えば Oxlint だけを公開する場合は、`packages/oxlint-config/package.json` の `version` を `0.1.0` から `0.1.1` に上げます。
 
-npm にログインし、確認した tarball を Public で公開します。npm が認証を求めた場合はブラウザで承認します。
+バージョンは `メジャー.マイナー.パッチ` 形式の安定版を指定します。CI と Publish は [node-semver](https://github.com/npm/node-semver) でパッケージごとに次のパッチ版、マイナー版、メジャー版を計算します。`0.1.9` なら `0.1.10`、`0.2.0`、`1.0.0` のいずれかに更新できます。バージョンを据え置いたパッケージは公開対象から外れます。バージョンを飛ばしたり引き下げたりすると CI が失敗します。
 
-```sh
-mise exec -- npm login --registry=https://registry.npmjs.org/
-mise exec -- npm publish "$pack_dir"/*.tgz --access public --registry=https://registry.npmjs.org/
-```
+Pull Request でバージョンの検査が実行された場合は、`verify` ジョブの「Verify affected tasks」にある `verify:changed:versions` の出力で公開候補を確認できます。
+
+`main` への push では [Publish](.github/workflows/publish.yml) の `prepare` ジョブが push 前後のバージョンを比較します。更新がなければここで終了します。更新があれば依存パッケージの署名を確認し、バージョンが上がったパッケージだけを梱包・検査します。`publish` ジョブはその配布物を npm に公開します。
+
+公開に失敗したら、原因を解消してから GitHub Actions で失敗したジョブを再実行します。公開済みのバージョンと npm の `latest` 以下のバージョンはスキップします。
+
+#### パッケージごとの初回設定
+
+各パッケージで初めて自動公開する直前に、npm の Settings → Trusted publishing で GitHub Actions を選びます。`kasahara-t/config-presets` の `publish.yml` を登録し、`npm publish` を許可します。Environment は空欄にします。
+
+登録後 2 日以内に初回の自動公開に成功すると、npm が設定を有効にします。[登録期限](https://docs.npmjs.com/trusted-publishers/#trusted-publisher-configuration-expiry)が切れたら、該当する登録を削除して作り直します。

@@ -1,3 +1,5 @@
+min_version = "2026.12.20"
+
 [tools]
 actionlint = "1.7.12"
 betterleaks = "2.0.3"
@@ -5,12 +7,94 @@ lefthook = "2.2.2"
 zizmor = "1.33.1"
 
 [settings]
-idiomatic_version_file_enable_tools = ["node", "pnpm"]
+idiomatic_version_file_enable_tools = [
+  "node",
+  "pnpm",
+]
 lockfile = true
 locked = true
 
 [hooks]
-postinstall = """
-pnpm install --frozen-lockfile &&
-lefthook install
-"""
+postinstall = { task = "postinstall" }
+
+[tasks.postinstall]
+run = [
+  "pnpm install --frozen-lockfile",
+  "lefthook install",
+]
+
+[tasks.verify]
+run = [
+  'mise run --force --jobs 1 "verify:**"',
+]
+
+[tasks."verify:always"]
+run = [
+  "betterleaks git --revision=HEAD --include=merges,commit-messages --redact --analyze=false --validate=false",
+  "pnpm run format:check",
+  "pnpm audit",
+]
+
+[tasks."verify:changed:workflows"]
+sources = [
+  ".github/**",
+  "**/package.json",
+  "pnpm-*.yaml",
+  "mise.lock",
+]
+run = [
+  "actionlint",
+  "zizmor --offline .github/workflows",
+]
+
+[tasks."verify:changed:signatures"]
+sources = [
+  "**/package.json",
+  "pnpm-*.yaml",
+  "mise.lock",
+]
+run = [
+  "pnpm audit signatures",
+]
+
+[tasks."verify:changed:code"]
+sources = [
+  "packages/**",
+  "scripts/**",
+  "*.mts",
+  "tsconfig*.json",
+  "package.json",
+  "pnpm-*.yaml",
+  "mise.lock",
+]
+run = [
+  "pnpm run lint",
+  "pnpm run typecheck",
+  "node --test",
+]
+
+[tasks."verify:changed:packages"]
+sources = [
+  "packages/**",
+  "scripts/verify-packages.mts",
+  "tsconfig*.json",
+  "**/package.json",
+  "pnpm-*.yaml",
+  "mise.lock",
+]
+env.GIT_ALLOW_PROTOCOL = "file"
+run = [
+  "node scripts/verify-packages.mts packages/*",
+]
+
+[tasks."verify:changed:versions"]
+sources = [
+  "scripts/select-packages.mts",
+  "**/package.json",
+  "pnpm-*.yaml",
+  "mise.lock",
+]
+env.BEFORE = '{{ get_env(name="BEFORE", default="origin/main") }}'
+run = [
+  "node scripts/select-packages.mts packages/*",
+]

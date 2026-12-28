@@ -1,11 +1,16 @@
 packages:
   - 'packages/*'
+  - 'scripts'
 
 allowBuilds:
   esbuild: true
 
 catalog:
+  '@types/node': 24.19.2
   esbuild: 0.28.2
   oxfmt: 0.75.0
   oxlint: 1.90.0
   typescript: 7.0.2
+
+minimumReleaseAgeExclude:
+  - tar@8.2.3

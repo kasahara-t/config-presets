@@ -1,0 +1,86 @@
+name: Publish
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  prepare:
+    name: Prepare packages
+    concurrency:
+      group: prepare-${{ github.event.before }}-${{ github.sha }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      node-version: ${{ steps.select.outputs.node-version }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      packages: ${{ steps.select.outputs.packages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.20
+          cache: false
+
+      - name: Select packages with a version bump
+        id: select
+        env:
+          BEFORE: ${{ github.event.before }}
+        shell: bash
+        run: node scripts/select-packages.mts packages/* | tee -a "$GITHUB_OUTPUT"
+
+      - name: Verify dependencies and prepare release files
+        if: steps.select.outputs.packages != '[]'
+        env:
+          ARCHIVE_DIR: ${{ runner.temp }}/release
+          PACKAGES: ${{ steps.select.outputs.packages }}
+        run: |
+          pnpm audit signatures
+          GIT_ALLOW_PROTOCOL="file" node scripts/verify-packages.mts --selected "$PACKAGES"
+          pnpm --filter release-tools exec esbuild publish-package.mts \
+            --bundle --platform=node --outfile="$ARCHIVE_DIR/publish-package.cjs"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        if: steps.select.outputs.packages != '[]'
+        with:
+          name: npm-packages-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+
+  publish:
+    name: publish (${{ matrix.package-dir }})
+    needs: prepare
+    if: needs.prepare.outputs.artifact-id != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        package-dir: ${{ fromJSON(needs.prepare.outputs.packages) }}
+    concurrency:
+      group: npm-${{ matrix.package-dir }}
+      queue: max
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write # npm Trusted Publishing
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ needs.prepare.outputs.node-version }}
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
+
+      - name: Publish to npm
+        env:
+          PACKAGE_DIR: ${{ matrix.package-dir }}
+        run: node publish-package.cjs "$PACKAGE_DIR.tgz"
