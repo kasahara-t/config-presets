@@ -2,23 +2,33 @@ import type { ESTree, Rule } from '@oxlint/plugins';
 
 const UPPER_SNAKE_CASE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/u;
 
-const isLiteral = (value: ESTree.Expression): boolean => {
+const unwrapExpression = (value: ESTree.Expression): ESTree.Expression => {
+  switch (value.type) {
+    case 'ParenthesizedExpression':
+    case 'TSAsExpression':
+    case 'TSSatisfiesExpression':
+    case 'TSTypeAssertion':
+      return unwrapExpression(value.expression);
+    default:
+      return value;
+  }
+};
+
+const isLiteral = (expression: ESTree.Expression): boolean => {
+  const value = unwrapExpression(expression);
   switch (value.type) {
     case 'Literal':
       return !('regex' in value);
     case 'TemplateLiteral':
       return !value.expressions.length;
-    case 'UnaryExpression':
+    case 'UnaryExpression': {
+      const argument = unwrapExpression(value.argument);
       return (
         (value.operator === '-' || value.operator === '+') &&
-        value.argument.type === 'Literal' &&
-        (typeof value.argument.value === 'number' || typeof value.argument.value === 'bigint')
+        argument.type === 'Literal' &&
+        (typeof argument.value === 'number' || typeof argument.value === 'bigint')
       );
-    case 'ParenthesizedExpression':
-    case 'TSAsExpression':
-    case 'TSSatisfiesExpression':
-    case 'TSTypeAssertion':
-      return isLiteral(value.expression);
+    }
     default:
       return false;
   }

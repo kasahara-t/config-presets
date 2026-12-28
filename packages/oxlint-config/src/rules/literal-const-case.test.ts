@@ -37,6 +37,11 @@ tester.run('literal-const-case', literalConstCase, {
       name: '負数と式を含まないテンプレートリテラルを指摘する',
     },
     {
+      code: 'const offset = -(1 as const); const limit = +(2 satisfies number); const delta = -(<bigint>3n);',
+      errors: 3,
+      name: '符号の内側に型表明や satisfies があっても数値と BigInt の定数を指摘する',
+    },
+    {
       code: 'const _MAX = 1, MAX__VALUE = 2, VALUE_ = 3;',
       errors: 3,
       name: '先頭、連続、末尾のアンダースコアを指摘する',
@@ -63,6 +68,10 @@ tester.run('literal-const-case', literalConstCase, {
     {
       code: 'const value = load(); const next = value + 1; const copy = value;',
       name: '関数の戻り値、計算結果、変数の参照を除外する',
+    },
+    {
+      code: 'const offset = -(value as number); const sum = +(1 + 2); const count = +"1";',
+      name: '符号が付いた変数、計算式、文字列は除外する',
     },
     { code: `const url = \`/users/\${id}\`;`, name: '式を含むテンプレートリテラルを除外する' },
     {
