@@ -1,6 +1,7 @@
 {
   "name": "config-presets",
   "private": true,
+  "license": "MIT",
   "packageManager": "pnpm@12.24.0",
   "devEngines": {
     "runtime": {

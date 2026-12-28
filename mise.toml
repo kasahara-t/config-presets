@@ -75,6 +75,7 @@ run = [
 
 [tasks."verify:changed:packages"]
 sources = [
+  "LICENSE",
   "packages/**",
   "scripts/verify-packages.mts",
   "tsconfig*.json",
