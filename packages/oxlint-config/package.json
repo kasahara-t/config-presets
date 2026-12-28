@@ -1,6 +1,6 @@
 {
   "name": "@kasahara-t/oxlint-config",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Shared Oxlint presets for JavaScript, TypeScript, React, Node.js, and Vitest",
   "license": "MIT",
   "type": "module",

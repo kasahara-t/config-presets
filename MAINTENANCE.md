@@ -2,7 +2,8 @@
 
 Oxlint・TypeScript・Oxfmt の共有設定は、それぞれ別の npm パッケージです。
 変更するパッケージの `src/` を編集し、`mise run verify` で検証します。
-Pull Request を `main` にマージすると、GitHub Actions が `version` を上げたパッケージだけを npm に公開します。
+Pull Request を `main` にマージすると、GitHub Actions が `version` を上げたパッケージだけを npm に送信します。
+メンテナーが 2 要素認証（2FA）で承認すると、npm がそのバージョンを公開します。
 
 ## 目的別の目次
 
@@ -12,10 +13,10 @@ Pull Request を `main` にマージすると、GitHub Actions が `version` を
 - [変更をローカルで検証する](#変更をローカルで検証する)
   - [JSON の読み取りでエラーや警告が出たとき](#json-の読み取りでエラーや警告が出たとき)
 - [コミットから Pull Request までの検査を確認する](#コミットから-pull-request-までの検査を確認する)
-- [npm の自動公開を初めて設定する](#npm-の自動公開を初めて設定する)
+- [npm に Trusted Publisher を登録する](#npm-に-trusted-publisher-を登録する)
 - [新しいバージョンを公開する](#新しいバージョンを公開する)
   - [バージョンを上げる](#バージョンを上げる)
-  - [公開対象を確認してマージする](#公開対象を確認してマージする)
+  - [マージして npm で公開を承認する](#マージして-npm-で公開を承認する)
 - [公開に失敗したとき](#公開に失敗したとき)
 - [プロジェクトで共有設定を使う](README.md)
 
@@ -82,15 +83,16 @@ Pull Request では [CI](.github/workflows/ci.yml) が Git 履歴の機密情報
 残りの検査は、変更ファイルと [`mise.toml`](mise.toml) の各タスクの `sources` を照らし合わせて選びます。
 例えば README だけを変更した場合は、梱包やテストを省きます。
 
-## npm の自動公開を初めて設定する
+## npm に Trusted Publisher を登録する
 
-各パッケージで初めて自動公開する直前に、npm で次の設定を行います。
+パッケージごとに、初めて GitHub Actions から送信する直前に設定します。
+承認に使う npm アカウントで 2FA を有効にしておきます。
 
-1. Settings → Trusted publishing で GitHub Actions を選びます。
-2. `kasahara-t/config-presets` の `publish.yml` を指定します。Environment は空欄にします。
-3. `npm publish` を許可して登録します。
+1. npm で対象パッケージの Settings → Trusted Publisher を開き、GitHub Actions を選びます。
+2. Organization or user に `kasahara-t`、Repository に `config-presets`、Workflow filename に `publish.yml` を入力します。Label と Environment name は空欄にします。
+3. **Allow npm publish と Allow npm dist-tag のチェックを両方外したまま**、Set up connection を選びます。この設定で GitHub Actions は [`npm stage publish`](https://docs.npmjs.com/cli/v11/commands/npm-stage/) を実行できます。
 
-**登録後 2 日以内**に初回の自動公開に成功すると、npm が設定を有効にします。
+初回は**登録後 2 日以内**にマージし、npm での承認まで済ませてください。
 [登録期限](https://docs.npmjs.com/trusted-publishers/#trusted-publisher-configuration-expiry)が切れたら、該当する登録を削除して作り直します。
 
 ## 新しいバージョンを公開する
@@ -110,18 +112,18 @@ CI と Publish は [node-semver](https://github.com/npm/node-semver) でパッ�
 バージョンを据え置いたパッケージは公開対象から外れます。
 バージョンを飛ばしたり引き下げたりすると CI が失敗します。
 
-### 公開対象を確認してマージする
+### マージして npm で公開を承認する
 
-Pull Request でバージョンの検査が実行された場合は、`verify` ジョブの「Verify affected tasks」を開きます。
-`verify:changed:versions` の出力で公開候補を確認できます。
+1. Pull Request の `verify` ジョブで「Verify affected tasks」を開き、`verify:changed:versions` の出力で公開候補を確認します。
+2. Pull Request を `main` にマージし、[Publish](.github/workflows/publish.yml) の「Stage for approval」で対象の配布物を npm に送信できたことを確認します。
+3. npm の Staged Packages タブでパッケージ名、バージョン、配布内容を確認します。公開するものを選び、**Approve** を押して [2FA で承認します](https://docs.npmjs.com/staged-publishing/#approve-a-staged-package)。
 
-公開するには Pull Request を `main` にマージします。
-`main` への push で [Publish](.github/workflows/publish.yml) が次の順にジョブを実行します。
-
-1. `prepare` ジョブは push 前後のバージョンを比較します。更新がなければここで終了します。更新があれば依存パッケージの署名を確認し、バージョンが上がったパッケージだけを梱包・検査します。
-2. `publish` ジョブはその配布物を npm に公開します。
+「Prepare packages」は `main` への push 前後のバージョンを比較し、更新がなければ終了します。
+更新があれば依存パッケージの署名を確認し、バージョンが上がったパッケージだけを梱包・検査して「Stage for approval」に渡します。
 
 ## 公開に失敗したとき
 
-原因を解消してから GitHub Actions で失敗したジョブを再実行します。
-公開済みのバージョンと npm の `latest` 以下のバージョンはスキップします。
+GitHub Actions のジョブが失敗したら、再実行の前に npm の Staged Packages を確認します。
+
+- 同じバージョンが承認待ちなら、送信済みの配布物を確認します。内容が正しければ、そのまま承認します。
+- 承認待ちになければ、原因を解消してから失敗したジョブを再実行します。公開済みのバージョンと npm の `latest` 以下のバージョンはスキップします。

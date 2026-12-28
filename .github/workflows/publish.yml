@@ -57,7 +57,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: publish (${{ matrix.package-dir }})
+    name: Stage for approval (${{ matrix.package-dir }})
     needs: prepare
     if: needs.prepare.outputs.artifact-id != ''
     strategy:
@@ -80,7 +80,7 @@ jobs:
         with:
           artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
 
-      - name: Publish to npm
+      - name: Stage package for approval on npm
         env:
           PACKAGE_DIR: ${{ matrix.package-dir }}
         run: node publish-package.cjs "$PACKAGE_DIR.tgz"

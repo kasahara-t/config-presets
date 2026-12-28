@@ -33,7 +33,7 @@ if (versions.includes(version)) {
 } else if (semver.lte(version, latest)) {
   console.log(`Skipping ${name}@${version} (superseded).`);
 } else {
-  execFileSync('npm', ['publish', archive, '--access', 'public', '--ignore-scripts'], {
+  execFileSync('npm', ['stage', 'publish', archive, '--access', 'public', '--ignore-scripts'], {
     stdio: 'inherit',
   });
 }
