@@ -147,6 +147,7 @@ mise exec -- pnpm audit signatures
 mise exec -- pnpm run lint
 mise exec -- pnpm run format:check
 mise exec -- pnpm run typecheck
+mise exec -- node --test
 mise exec -- pnpm run build
 ```
 

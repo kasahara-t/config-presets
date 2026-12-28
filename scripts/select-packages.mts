@@ -6,14 +6,13 @@ import path from 'node:path';
 import semver from 'semver';
 
 const hasVersionBump = (previous: unknown, current: unknown, file = 'package.json'): boolean => {
-    assert(
-      isStableVersion(previous) && isStableVersion(current),
-      `${file}: expected a stable version (X.Y.Z)`,
-    );
-    if (current === previous) {
-      return false;
-    }
+  const isStableVersion = (version: unknown): version is string =>
+    typeof version === 'string' && semver.valid(version) === version && !semver.prerelease(version);
 
+  assert(isStableVersion(previous), `${file}: previous version must be stable (X.Y.Z)`);
+  assert(isStableVersion(current), `${file}: current version must be stable (X.Y.Z)`);
+
+  if (current !== previous) {
     const allowed = (['patch', 'minor', 'major'] as const).map((level) =>
       semver.inc(previous, level),
     );
@@ -22,9 +21,9 @@ const hasVersionBump = (previous: unknown, current: unknown, file = 'package.jso
       `${file}: ${previous} -> ${current}, expected ${allowed.join(', ')} or no change`,
     );
     return true;
-  },
-  isStableVersion = (version: unknown): version is string =>
-    typeof version === 'string' && semver.valid(version) === version && !semver.prerelease(version);
+  }
+  return false;
+};
 
 if (import.meta.main) {
   const { ARCHIVE_DIR, BEFORE, RUNNER_TEMP } = process.env,

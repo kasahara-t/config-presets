@@ -45,6 +45,7 @@ jobs:
       - run: pnpm run format:check
       - run: pnpm run lint
       - run: pnpm run typecheck
+      - run: node --test
 
       - name: Verify package contents
         env:
