@@ -50,7 +50,7 @@ jobs:
       - name: Verify package contents
         env:
           GIT_ALLOW_PROTOCOL: file
-        run: bash scripts/verify-packages.sh packages/*
+        run: node scripts/verify-packages.mts packages/*
 
       - name: Select packages with a version bump
         id: select
